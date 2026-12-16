@@ -16,6 +16,7 @@ import { AboutSettings } from '@/components/settings/about-settings';
 import { MailboxSettings } from '@/components/settings/mailbox-settings';
 import { ForwardingSettings } from '@/components/settings/forwarding-settings';
 import { useSession } from '@/hooks/use-session';
+import { useAccount } from '@/hooks/use-account';
 
 const SECTIONS = [
   ['general', 'General', GeneralSettings],
@@ -35,6 +36,8 @@ export function SettingsView() {
   const params = useSearchParams();
   const current = params.get('section') || 'general';
   const { data: session, isPending } = useSession();
+  // From the account store, not the session query: the server render has it too (no hydration mismatch).
+  const email = useAccount();
   const entry = SECTIONS.find(([k]) => k === current) || SECTIONS[0];
   const Section = entry[2];
 
@@ -49,9 +52,7 @@ export function SettingsView() {
         </IconButton>
         <h1 className="text-title text-fg min-w-0 truncate font-semibold">
           Settings
-          {session?.user?.email ? (
-            <span className="text-fg-muted font-normal"> · {session.user.email}</span>
-          ) : null}
+          {email ? <span className="text-fg-muted font-normal"> · {email}</span> : null}
         </h1>
       </div>
 

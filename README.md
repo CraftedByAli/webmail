@@ -170,7 +170,7 @@ All configuration comes from the environment (see [`.env.example`](.env.example)
 | --------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | `APP_URL`                         | `http://localhost:3000`        | Public URL. `https://` enables Secure cookies and HTTPS redirects.                                            |
 | `SESSION_SECRET`                  | —                              | **Required in production**, ≥ 32 random characters. Used for cookie hashing and credential encryption.        |
-| `SESSION_TTL_HOURS`               | `168`                          | Sliding session lifetime.                                                                                     |
+| `SESSION_TTL_HOURS`               | `0`                            | Idle sign-out in hours; `0` = stay signed in until the user signs out.                                        |
 | `ADMIN_EMAILS`                    | —                              | Comma-separated mailboxes allowed to open `/admin/diagnostics`.                                               |
 | `MAX_MAILBOXES_PER_SESSION`       | `10`                           | How many mailboxes one browser may be signed in to at once (1–20).                                            |
 | `MAIL_IMAP_HOST`                  | —                              | **Required.** Mailcow hostname (e.g. `mail.example.com`).                                                     |
