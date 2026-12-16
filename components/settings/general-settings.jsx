@@ -108,6 +108,27 @@ export function GeneralSettings({ session }) {
             </SelectContent>
           </Select>
         </SettingRow>
+        <SettingRow
+          label="Undo send"
+          description="How long you can take a message back after pressing Send."
+          htmlFor="undoSendSeconds"
+        >
+          <Select
+            value={String(session.preferences.compose?.undoSendSeconds ?? 5)}
+            onValueChange={(v) => update.mutate({ compose: { undoSendSeconds: Number(v) } })}
+          >
+            <SelectTrigger id="undoSendSeconds">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="0">Off</SelectItem>
+              <SelectItem value="5">5 seconds</SelectItem>
+              <SelectItem value="10">10 seconds</SelectItem>
+              <SelectItem value="20">20 seconds</SelectItem>
+              <SelectItem value="30">30 seconds</SelectItem>
+            </SelectContent>
+          </Select>
+        </SettingRow>
       </SettingsSection>
     </>
   );

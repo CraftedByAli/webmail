@@ -47,7 +47,10 @@ export function ComposeManager() {
       aria-live="polite"
     >
       {isMobile ? (
-        visible.slice(-1).map((w) => render(w, { mobile: true }))
+        // One window at a time, plus any hidden ones still waiting to send.
+        [...visible.filter((w) => w.pending), ...visible.filter((w) => !w.pending).slice(-1)].map(
+          (w) => render(w, { mobile: true })
+        )
       ) : (
         <>
           {minimized.map((w) => render(w, { minimizedBar: true }))}

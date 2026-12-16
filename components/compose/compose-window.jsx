@@ -63,6 +63,10 @@ export function ComposeWindow({ win, mobile = false, minimizedBar = false, showF
   const { data: session } = useSession();
   const queryClient = useQueryClient();
   const [sending, setSending] = useState(false);
+  // Undo send: the window stays mounted but hidden (`win.pending`) until the
+  // delay runs out, so Undo brings it back exactly as it was, uploads included.
+  const pending = !!win.pending;
+  const sendTimer = useRef(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [editorKey, setEditorKey] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -172,12 +176,19 @@ export function ComposeWindow({ win, mobile = false, minimizedBar = false, showF
   );
 
   useEffect(() => {
-    if (!win.dirty || loading || uploading) return undefined;
+    if (!win.dirty || loading || uploading || pending) return undefined;
     const timer = setTimeout(() => saveDraft({ silent: true }), AUTOSAVE_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [win.dirty, data, loading, uploading, saveDraft]);
+  }, [win.dirty, data, loading, uploading, pending, saveDraft]);
 
-  async function send() {
+  useEffect(() => {
+    if (!pending) return undefined;
+    const warn = (e) => e.preventDefault(); // leaving now would drop the message
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [pending]);
+
+  function send() {
     const d = dataRef.current;
     if (!d.to.length && !d.cc.length && !d.bcc.length) {
       toast.error('Add at least one recipient before sending.');
@@ -192,9 +203,34 @@ export function ComposeWindow({ win, mobile = false, minimizedBar = false, showF
       return;
     }
     if (!d.subject.trim() && !window.confirm('Send this message without a subject?')) return;
+    const delay = (session?.preferences?.compose?.undoSendSeconds ?? 5) * 1000;
+    if (!delay) {
+      deliver();
+      return;
+    }
+    update(id, { pending: true });
+    sendTimer.current = setTimeout(deliver, delay);
+    toast('Sending…', {
+      id: `send-${id}`,
+      duration: delay,
+      action: { label: 'Undo', onClick: undoSend },
+    });
+  }
+
+  function undoSend() {
+    clearTimeout(sendTimer.current);
+    sendTimer.current = null;
+    update(id, { pending: false });
+    toast('Sending undone', { id: `send-${id}` });
+  }
+
+  async function deliver() {
+    const d = dataRef.current;
+    sendTimer.current = null;
     setSending(true);
     try {
       await api.post('/api/mail/send', payload());
+      toast.dismiss(`send-${id}`);
       toast.success('Message sent');
       queryClient.invalidateQueries({ queryKey: ['messages'] });
       queryClient.invalidateQueries({ queryKey: ['folders'] });
@@ -202,8 +238,10 @@ export function ComposeWindow({ win, mobile = false, minimizedBar = false, showF
         queryClient.invalidateQueries({ queryKey: ['thread', d.inReplyToRef.folder] });
       close(id);
     } catch (error) {
+      toast.dismiss(`send-${id}`);
       toast.error(error.message || 'The message could not be sent. Please try again.');
       setSending(false);
+      update(id, { pending: false });
     }
   }
 
@@ -309,7 +347,8 @@ export function ComposeWindow({ win, mobile = false, minimizedBar = false, showF
       className={cn(
         'border-line bg-surface text-fg shadow-overlay pointer-events-auto relative flex flex-col overflow-hidden border',
         sizeClass,
-        dragging && 'ring-accent ring-2 ring-inset'
+        dragging && 'ring-accent ring-2 ring-inset',
+        pending && 'hidden'
       )}
     >
       <header
