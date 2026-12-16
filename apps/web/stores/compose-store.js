@@ -46,9 +46,12 @@ export const useComposeStore = create((set, get) => ({
       savedAt: null,
       saving: false,
     };
-    // Keep at most 3 windows open; minimize older ones.
-    const windows = get().windows.map((w) => ({ ...w, minimized: true }));
-    set({ windows: [...windows, win].slice(-3) });
+    // Keep at most 3 windows open; minimize older ones. Windows waiting out
+    // their undo-send delay are hidden and must survive untouched.
+    const all = [...get().windows.map((w) => (w.pending ? w : { ...w, minimized: true })), win];
+    const regular = all.filter((w) => !w.pending);
+    const drop = new Set(regular.slice(0, -3).map((w) => w.id));
+    set({ windows: all.filter((w) => !drop.has(w.id)) });
     return id;
   },
 

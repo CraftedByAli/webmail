@@ -12,6 +12,22 @@ test.describe('webmail', () => {
     );
   });
 
+  test('stays signed in: the session cookie is long-lived and slides on each visit', async ({
+    page,
+    context,
+  }) => {
+    await login(page);
+    const cookie = async () => (await context.cookies()).find((c) => c.name === 'wm_session');
+    const first = await cookie();
+    expect(first.httpOnly).toBe(true);
+    expect(first.expires * 1000).toBeGreaterThan(Date.now() + 300 * 24 * 3600 * 1000);
+    await page.waitForTimeout(1100);
+    await page.goto('/mail/sent');
+    expect((await cookie()).expires).toBeGreaterThan(first.expires);
+    await expect(page.getByTestId('mail-list')).toBeVisible();
+    await expect(page).toHaveTitle(/^Sent( \(\d+\))? · OsmicMails$/);
+  });
+
   test('redirects unauthenticated users to login', async ({ page }) => {
     await page.goto('/mail/inbox');
     await expect(page).toHaveURL(/\/login/);
@@ -109,6 +125,51 @@ test.describe('webmail', () => {
     const download = page.waitForEvent('download');
     await page.getByLabel('Download report.txt').click();
     expect((await download).suggestedFilename()).toBe('report.txt');
+  });
+
+  test('undo send brings the message back, with its attachment, and does not send it', async ({
+    page,
+  }) => {
+    await login(page);
+    await page.getByTestId('compose-button').click();
+    const compose = page.getByTestId('compose-window');
+    await compose.getByTestId('recipient-to').fill('friend@example.com');
+    await page.keyboard.press('Enter');
+    await compose.getByTestId('compose-subject').fill('Changed my mind');
+    await compose
+      .locator('input[type=file]')
+      .first()
+      .setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('draft') });
+    await expect(compose.getByText(/Uploading/)).toBeHidden();
+    await compose.getByTestId('compose-send').click();
+    await expect(compose).toBeHidden();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(compose).toBeVisible();
+    await expect(compose.getByTestId('compose-subject')).toHaveValue('Changed my mind');
+    await expect(compose.getByRole('listitem').filter({ hasText: 'notes.txt' })).toBeVisible();
+    await page.waitForTimeout(6000); // longer than the undo window
+    await page.getByTestId('folder-sent').click();
+    await expect(page.getByTestId('mail-list')).toBeVisible();
+    await expect(page.getByTestId('mail-row').filter({ hasText: 'Changed my mind' })).toHaveCount(
+      0
+    );
+  });
+
+  test('reading pane shows the conversation beside the list', async ({ page }) => {
+    await login(page);
+    const row = page.getByTestId('mail-row').filter({ hasText: 'Meeting tomorrow' }).first();
+    await row.click();
+    await expect(page.getByTestId('thread-subject')).toHaveText('Meeting tomorrow');
+    await expect(page.getByTestId('mail-list')).toBeVisible();
+    await expect(row).toHaveAttribute('aria-current', 'true');
+    // "e" archives the open conversation, not the row under the mouse.
+    await page.getByTestId('mail-row').first().hover();
+    await page.locator('body').press('e');
+    await expect(page).toHaveURL(/\/mail\/inbox$/);
+    await expect(page.getByTestId('mail-row').filter({ hasText: 'Meeting tomorrow' })).toHaveCount(
+      0
+    );
+    await expect(page.getByText('No conversation selected')).toBeVisible();
   });
 
   test('search, star, archive and delete with optimistic UI', async ({ page }) => {

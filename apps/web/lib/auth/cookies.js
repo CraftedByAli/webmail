@@ -13,7 +13,9 @@ export function sessionCookieOptions() {
     sameSite: 'lax',
     secure,
     path: '/',
-    maxAge: session.ttlHours * 3600,
+    // Browsers cap cookies at 400 days; the proxy re-issues the cookie on every
+    // page load, so an active session never reaches the cap.
+    maxAge: session.ttlHours > 0 ? session.ttlHours * 3600 : 400 * 24 * 3600,
   };
 }
 

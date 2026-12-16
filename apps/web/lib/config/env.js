@@ -79,7 +79,8 @@ function buildConfig() {
     },
     session: {
       secret: sessionSecret || 'dev-insecure-secret-do-not-use-in-production',
-      ttlHours: int(process.env.SESSION_TTL_HOURS, 168),
+      // 0 = stay signed in until the user signs out (or the session is revoked).
+      ttlHours: Math.max(0, int(process.env.SESSION_TTL_HOURS, 0)),
       cookieName: 'wm_session',
       /** Non-secret hint remembering the last mailbox used in this browser. */
       accountCookieName: 'wm_account',

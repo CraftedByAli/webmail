@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
+import { resetConfigForTests } from '@/lib/config/env';
+import { sessionCookieOptions } from '@/lib/auth/cookies';
 import {
   addSessionAccount,
   createSession,
@@ -112,5 +114,28 @@ describe('multi-mailbox sessions', () => {
     expect(revokeSession(session.id, 'dev2@acme.test')).toBe(true);
     expect(listSessionAccounts(session.id).map((a) => a.email)).toEqual(['dev1@acme.test']);
     expect(resolveSession(token)).not.toBeNull();
+  });
+});
+
+describe('session lifetime', () => {
+  afterEach(() => {
+    delete process.env.SESSION_TTL_HOURS;
+    resetConfigForTests();
+  });
+
+  it('stays signed in until sign-out by default', () => {
+    const { session } = newSession();
+    expect(session.expiresAt).toBe(Number.MAX_SAFE_INTEGER);
+    expect(sessionCookieOptions().maxAge).toBe(400 * 24 * 3600);
+  });
+
+  it('honours an idle timeout when one is configured', () => {
+    process.env.SESSION_TTL_HOURS = '2';
+    resetConfigForTests();
+    const before = Date.now();
+    const { session } = newSession();
+    expect(session.expiresAt).toBeGreaterThanOrEqual(before + 2 * 3600 * 1000);
+    expect(session.expiresAt).toBeLessThan(before + 3 * 3600 * 1000);
+    expect(sessionCookieOptions().maxAge).toBe(2 * 3600);
   });
 });

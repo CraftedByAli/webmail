@@ -18,11 +18,13 @@ import {
 } from 'lucide-react';
 import { useApi } from '@/hooks/use-account';
 import { useThread, threadKey } from '@/hooks/use-messages';
+import { useDocumentTitle } from '@/hooks/use-document-title';
 import { useFolders } from '@/hooks/use-folders';
 import { useMailActions } from '@/hooks/use-mail-actions';
 import { useKeyboardShortcuts } from '@/hooks/use-keyboard-shortcuts';
 import { usePreferences, useSession } from '@/hooks/use-session';
 import { useComposeStore } from '@/stores/compose-store';
+import { useUiStore } from '@/stores/ui-store';
 import { IconButton } from '@/components/ui/icon-button';
 import { ToolbarDivider } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -36,7 +38,7 @@ import { QuickReply } from '@/components/mail/quick-reply';
  * separated by hairlines, then the reply actions. Unread messages and the most
  * recent message open automatically; everything else collapses to a single row.
  */
-export function ThreadView({ folder, uids, messageUid, backHref, roles }) {
+export function ThreadView({ folder, uids, messageUid, backHref, roles, inPane = false }) {
   const api = useApi();
   const router = useRouter();
   const prefs = usePreferences();
@@ -45,6 +47,8 @@ export function ThreadView({ folder, uids, messageUid, backHref, roles }) {
   const actions = useMailActions();
   const { data: folderData } = useFolders();
   const openCompose = useComposeStore((s) => s.open);
+  // In the reading pane, keys act on the list's selection while it has one.
+  const listHasSelection = useUiStore((s) => s.selected.size > 0);
 
   // Opening a single message resolves its conversation first.
   const lookup = useQuery({
@@ -56,6 +60,7 @@ export function ThreadView({ folder, uids, messageUid, backHref, roles }) {
   const resolvedUids = uids || lookup.data?.messages?.map((m) => m.uid) || null;
   const thread = useThread(folder, resolvedUids || [], { enabled: !!resolvedUids });
   const data = thread.data || (messageUid && lookup.data) || null;
+  useDocumentTitle(data ? data.subject || '(no subject)' : null);
   const isLoading =
     (uids ? thread.isPending : lookup.isPending || (resolvedUids && thread.isPending)) && !data;
   const error = thread.error || lookup.error;
@@ -133,7 +138,7 @@ export function ThreadView({ folder, uids, messageUid, backHref, roles }) {
           : actions.star(folder, threadUidsInFolder),
       markUnread: withBack(actions.markUnread),
     },
-    { enabled: prefs?.shortcuts?.enabled !== false }
+    { enabled: prefs?.shortcuts?.enabled !== false && !(inPane && listHasSelection) }
   );
 
   if (error) {

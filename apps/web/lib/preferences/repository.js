@@ -22,6 +22,7 @@ export const DEFAULT_PREFERENCES = Object.freeze({
     previewText: true,
     defaultFolder: 'INBOX',
     autoLoadImages: false,
+    readingPane: true, // conversation beside the list on wide screens
   },
   notifications: {
     newMail: true,
@@ -34,6 +35,7 @@ export const DEFAULT_PREFERENCES = Object.freeze({
   compose: {
     defaultSignatureId: null,
     sendAndArchive: false,
+    undoSendSeconds: 5, // 0 = send immediately
   },
 });
 
@@ -55,6 +57,7 @@ const SCHEMA = {
     previewText: (v) => !!v,
     defaultFolder: (v) => (typeof v === 'string' && v.length < 200 ? v : 'INBOX'),
     autoLoadImages: (v) => !!v,
+    readingPane: (v) => !!v,
   },
   notifications: {
     newMail: (v) => !!v,
@@ -67,6 +70,7 @@ const SCHEMA = {
   compose: {
     defaultSignatureId: (v) => (typeof v === 'string' && v.length < 64 ? v : null),
     sendAndArchive: (v) => !!v,
+    undoSendSeconds: (v) => ([0, 5, 10, 20, 30].includes(Number(v)) ? Number(v) : 5),
   },
 };
 
