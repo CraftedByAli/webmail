@@ -36,6 +36,13 @@ export function InboxSettings({ session }) {
         </Select>
       </SettingRow>
       <ToggleRow
+        id="readingPane"
+        label="Reading pane"
+        description="On wide screens, open conversations next to the list instead of in its place."
+        checked={prefs.readingPane}
+        onChange={(v) => set({ readingPane: v })}
+      />
+      <ToggleRow
         id="conversationView"
         label="Conversation view"
         description="Group replies with the message they answer."

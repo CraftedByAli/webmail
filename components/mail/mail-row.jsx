@@ -33,6 +33,8 @@ export const MailRow = memo(function MailRow({
   focused,
   showPreview,
   isMobile,
+  stacked = isMobile,
+  active = false,
   selectionMode,
   showFolder,
   onToggleSelect,
@@ -68,11 +70,38 @@ export const MailRow = memo(function MailRow({
     fn();
   };
 
+  // Quick actions shown on hover (pointer devices only; phones select instead).
+  const hoverActions = (
+    <div
+      className="hidden items-center gap-0.5 group-hover:flex"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <RowAction label={`Archive conversation from ${sender}`} title="Archive" onClick={onArchive}>
+        <Archive className="size-4" />
+      </RowAction>
+      <RowAction label={`Delete conversation from ${sender}`} title="Delete" onClick={onTrash}>
+        <Trash2 className="size-4" />
+      </RowAction>
+      <RowAction
+        label={
+          unread
+            ? `Mark conversation from ${sender} as read`
+            : `Mark conversation from ${sender} as unread`
+        }
+        title={unread ? 'Mark as read' : 'Mark as unread'}
+        onClick={() => onToggleRead(unread)}
+      >
+        {unread ? <MailOpen className="size-4" /> : <Mail className="size-4" />}
+      </RowAction>
+    </div>
+  );
+
   return (
     <div
       role="listitem"
       tabIndex={0}
       data-selected={selected ? 'true' : undefined}
+      aria-current={active ? 'true' : undefined}
       data-testid="mail-row"
       data-unread={unread ? 'true' : undefined}
       aria-label={`${unread ? 'Unread. ' : ''}${sender}. ${subject}. ${date}`}
@@ -97,8 +126,8 @@ export const MailRow = memo(function MailRow({
         isMobile && 'gap-3 select-none [-webkit-touch-callout:none]',
         'before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:content-[""]',
         unread ? 'before:bg-accent' : 'before:bg-transparent',
-        selected ? 'bg-accent-subtle' : 'bg-surface hover:bg-hover',
-        focused && !selected && 'bg-hover'
+        selected ? 'bg-accent-subtle' : active ? 'bg-active' : 'bg-surface hover:bg-hover',
+        focused && !selected && !active && 'bg-hover'
       )}
     >
       <div className="hidden shrink-0 items-center sm:flex" onClick={(e) => e.stopPropagation()}>
@@ -117,7 +146,9 @@ export const MailRow = memo(function MailRow({
         }
         aria-pressed={starred}
         className={cn(
-          'rounded-tight hidden shrink-0 p-0.5 transition-colors duration-100 sm:block',
+          'rounded-tight hidden shrink-0 p-0.5 transition-colors duration-100',
+          // Stacked rows show the star inline next to the subject instead.
+          !stacked && 'sm:block',
           starred ? 'text-star' : 'text-fg-muted/45 group-hover:text-fg-muted hover:!text-star'
         )}
       >
@@ -146,7 +177,7 @@ export const MailRow = memo(function MailRow({
         </button>
       ) : null}
 
-      {isMobile ? (
+      {stacked ? (
         <div className="flex min-w-0 flex-1 flex-col justify-center py-1.5">
           <div className="flex items-baseline gap-2">
             <span
@@ -157,7 +188,15 @@ export const MailRow = memo(function MailRow({
             >
               {isDraft ? <span className="text-danger">Draft</span> : sender}
             </span>
-            <time className="text-caption text-fg-muted shrink-0">{date}</time>
+            <time
+              className={cn(
+                'text-caption text-fg-muted shrink-0',
+                !isMobile && 'group-hover:hidden'
+              )}
+            >
+              {date}
+            </time>
+            {isMobile ? null : <span className="-my-1.5 shrink-0">{hoverActions}</span>}
           </div>
           <div className="flex items-center gap-1.5">
             <span
@@ -225,36 +264,7 @@ export const MailRow = memo(function MailRow({
             >
               {date}
             </time>
-            <div
-              className="hidden items-center gap-0.5 group-hover:flex"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <RowAction
-                label={`Archive conversation from ${sender}`}
-                title="Archive"
-                onClick={onArchive}
-              >
-                <Archive className="size-4" />
-              </RowAction>
-              <RowAction
-                label={`Delete conversation from ${sender}`}
-                title="Delete"
-                onClick={onTrash}
-              >
-                <Trash2 className="size-4" />
-              </RowAction>
-              <RowAction
-                label={
-                  unread
-                    ? `Mark conversation from ${sender} as read`
-                    : `Mark conversation from ${sender} as unread`
-                }
-                title={unread ? 'Mark as read' : 'Mark as unread'}
-                onClick={() => onToggleRead(unread)}
-              >
-                {unread ? <MailOpen className="size-4" /> : <Mail className="size-4" />}
-              </RowAction>
-            </div>
+            {hoverActions}
           </div>
         </>
       )}

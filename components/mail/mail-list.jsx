@@ -28,7 +28,17 @@ const ROW_HEIGHT = { comfortable: 44, compact: 34, mobile: 68 };
  * scannable at 100k messages. Rows are virtualised, pages stream in on scroll,
  * and every action applies optimistically with rollback.
  */
-export function MailList({ title, route, folder, folderReady, roles, folders, baseHref }) {
+export function MailList({
+  title,
+  route,
+  folder,
+  folderReady,
+  roles,
+  folders,
+  baseHref,
+  pane = false,
+  open = null,
+}) {
   const router = useRouter();
   const prefs = usePreferences();
   const { data: session } = useSession();
@@ -70,7 +80,9 @@ export function MailList({ title, route, folder, folderReady, roles, folders, ba
   }, [folder, route.query, route.role, clearSelection, setFocusedIndex]);
 
   const parentRef = useRef(null);
-  const rowHeight = isMobile
+  // Beside the reading pane the list is narrow, so rows stack like on a phone.
+  const stacked = isMobile || pane;
+  const rowHeight = stacked
     ? ROW_HEIGHT.mobile
     : compact
       ? ROW_HEIGHT.compact
@@ -123,6 +135,9 @@ export function MailList({ title, route, folder, folderReady, roles, folders, ba
     for (const [f, uids] of Object.entries(targets)) fn(f, uids);
   };
 
+  // With a conversation open beside the list and nothing selected, action keys
+  // (e, #, s …) belong to that conversation, not to the focused row.
+  const paneOwnsActions = !!open && selected.size === 0;
   useKeyboardShortcuts(
     {
       next: () => {
@@ -137,17 +152,21 @@ export function MailList({ title, route, folder, folderReady, roles, folders, ba
       },
       open: () => openItem(focused),
       select: () => focused && toggleSelected(focused.id),
-      archive: forTargets(actions.archive),
-      delete: forTargets(actions.trash),
-      spam: forTargets(actions.spam),
-      star: forTargets((f, uids) =>
-        targetItems.every((i) => i.starred || i.flags?.flagged)
-          ? actions.unstar(f, uids)
-          : actions.star(f, uids)
-      ),
-      markRead: forTargets(actions.markRead),
-      markUnread: forTargets(actions.markUnread),
-      escape: () => clearSelection(),
+      ...(paneOwnsActions
+        ? {}
+        : {
+            archive: forTargets(actions.archive),
+            delete: forTargets(actions.trash),
+            spam: forTargets(actions.spam),
+            star: forTargets((f, uids) =>
+              targetItems.every((i) => i.starred || i.flags?.flagged)
+                ? actions.unstar(f, uids)
+                : actions.star(f, uids)
+            ),
+            markRead: forTargets(actions.markRead),
+            markUnread: forTargets(actions.markUnread),
+            escape: () => clearSelection(),
+          }),
     },
     { enabled: prefs?.shortcuts?.enabled !== false }
   );
@@ -232,6 +251,8 @@ export function MailList({ title, route, folder, folderReady, roles, folders, ba
                     focused={focusedIndex === virtualRow.index}
                     showPreview={showPreview}
                     isMobile={isMobile}
+                    stacked={stacked}
+                    active={isOpen(item, open)}
                     selectionMode={selected.size > 0}
                     showFolder={route.role === 'starred' || route.view === 'search'}
                     onToggleSelect={() => toggleSelected(item.id)}
@@ -284,6 +305,14 @@ export function MailList({ title, route, folder, folderReady, roles, folders, ba
       ) : null}
     </div>
   );
+}
+
+/** Is this row the conversation shown in the reading pane? */
+function isOpen(item, open) {
+  if (!open || item.folder !== open.folder) return false;
+  const { threadUids, messageUid } = open.route;
+  if (threadUids) return (item.uids || [item.uid]).join('-') === threadUids.join('-');
+  return item.type !== 'thread' && item.uid === messageUid;
 }
 
 /** Empty-state copy that reflects why the view is empty, not a generic blank. */
