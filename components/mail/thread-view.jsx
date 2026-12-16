@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useApi } from '@/hooks/use-account';
 import { useThread, threadKey } from '@/hooks/use-messages';
+import { useDocumentTitle } from '@/hooks/use-document-title';
 import { useFolders } from '@/hooks/use-folders';
 import { useMailActions } from '@/hooks/use-mail-actions';
 import { useKeyboardShortcuts } from '@/hooks/use-keyboard-shortcuts';
@@ -56,6 +57,7 @@ export function ThreadView({ folder, uids, messageUid, backHref, roles }) {
   const resolvedUids = uids || lookup.data?.messages?.map((m) => m.uid) || null;
   const thread = useThread(folder, resolvedUids || [], { enabled: !!resolvedUids });
   const data = thread.data || (messageUid && lookup.data) || null;
+  useDocumentTitle(data ? data.subject || '(no subject)' : null);
   const isLoading =
     (uids ? thread.isPending : lookup.isPending || (resolvedUids && thread.isPending)) && !data;
   const error = thread.error || lookup.error;

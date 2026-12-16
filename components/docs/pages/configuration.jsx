@@ -26,7 +26,11 @@ export default function Configuration() {
             '— (required)',
             'At least 32 random characters (openssl rand -hex 32). Encrypts stored mailbox credentials; changing it signs everyone out.',
           ],
-          [v('SESSION_TTL_HOURS'), '168', 'Sliding session lifetime in hours.'],
+          [
+            v('SESSION_TTL_HOURS'),
+            '0',
+            'Sign users out after this many idle hours. 0 = stay signed in until the user signs out or the session is revoked in Settings → Security.',
+          ],
           [
             v('MAX_MAILBOXES_PER_SESSION'),
             '10',

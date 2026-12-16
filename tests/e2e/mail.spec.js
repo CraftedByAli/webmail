@@ -12,6 +12,22 @@ test.describe('webmail', () => {
     );
   });
 
+  test('stays signed in: the session cookie is long-lived and slides on each visit', async ({
+    page,
+    context,
+  }) => {
+    await login(page);
+    const cookie = async () => (await context.cookies()).find((c) => c.name === 'wm_session');
+    const first = await cookie();
+    expect(first.httpOnly).toBe(true);
+    expect(first.expires * 1000).toBeGreaterThan(Date.now() + 300 * 24 * 3600 * 1000);
+    await page.waitForTimeout(1100);
+    await page.goto('/mail/sent');
+    expect((await cookie()).expires).toBeGreaterThan(first.expires);
+    await expect(page.getByTestId('mail-list')).toBeVisible();
+    await expect(page).toHaveTitle(/^Sent( \(\d+\))? · OsmicMails$/);
+  });
+
   test('redirects unauthenticated users to login', async ({ page }) => {
     await page.goto('/mail/inbox');
     await expect(page).toHaveURL(/\/login/);

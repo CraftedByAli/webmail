@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { sessionCookieOptions } from '@/lib/auth/cookies';
 
 /**
  * Edge proxy (Next.js 16 name for middleware):
@@ -79,6 +80,12 @@ export function proxy(request) {
     response = NextResponse.redirect(url);
   } else {
     response = NextResponse.next({ request: { headers: requestHeaders } });
+    // Slide the cookie with the session. It used to keep its login-time
+    // lifetime, which signed active users out a week after signing in.
+    if (hasSession && !isPublic) {
+      const { name, ...options } = sessionCookieOptions();
+      response.cookies.set(name, request.cookies.get(COOKIE).value, options);
+    }
   }
 
   response.headers.set('Content-Security-Policy', csp);
